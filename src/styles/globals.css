@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gl-bg: #07080b;
+  --gl-surface: #0c0e14;
+  --gl-card: #11141c;
+  --gl-border: #1d2230;
+  --gl-text: #d0daea;
+  --gl-muted: #7c8ba1;
+  --gl-accent: #3b82f6;
+  --gl-accent-rgb: 59 130 246;
+  --gl-surface-rgb: 12 14 20;
+  --gl-card-rgb: 17 20 28;
+  --gl-text-rgb: 208 218 234;
+  --gl-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-100 text-slate-900 dark:bg-dark-950 dark:text-dark-200 antialiased;
+    font-family: var(--gl-font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Subtle background illumination effect */
+.bg-radial-glow {
+  background-image: radial-gradient(circle at 50% -20%, rgb(var(--gl-accent-rgb) / 0.1), transparent 60%);
+}
+
+html[data-theme="custom"][data-theme-glow="off"] .bg-radial-glow {
+  background-image: none;
+}
+
+/* Custom Light theme surface/card overrides for components using bg-white */
+html[data-theme="custom"][data-theme-base="light"] .bg-white {
+  background-color: var(--gl-card);
+}
+
+html[data-theme="custom"][data-theme-base="light"] .bg-white\/90 {
+  background-color: rgb(var(--gl-surface-rgb) / 0.9);
+}
+
+html[data-theme="custom"][data-theme-base="light"] .gl-navbar,
+html[data-theme="custom"][data-theme-base="light"] .gl-footer {
+  background-color: rgb(var(--gl-surface-rgb) / 0.92);
+}
+
+/* Custom Dark theme heading text tint */
+html[data-theme="custom"][data-theme-base="dark"] .dark\:text-white:not(.bg-blue-600):not(.bg-rose-600) {
+  color: rgb(var(--gl-dark-100));
+}
+
+/* Custom Border Radius Presets */
+html[data-theme="custom"][data-theme-radius="sharp"] .rounded,
+html[data-theme="custom"][data-theme-radius="sharp"] .rounded-md {
+  border-radius: 0.125rem;
+}
+html[data-theme="custom"][data-theme-radius="sharp"] .rounded-lg,
+html[data-theme="custom"][data-theme-radius="sharp"] .rounded-xl {
+  border-radius: 0.25rem;
+}
+
+html[data-theme="custom"][data-theme-radius="rounded"] .rounded-md {
+  border-radius: 0.5rem;
+}
+html[data-theme="custom"][data-theme-radius="rounded"] .rounded-lg {
+  border-radius: 0.75rem;
+}
+html[data-theme="custom"][data-theme-radius="rounded"] .rounded-xl {
+  border-radius: 1rem;
+}
+
+html[data-theme="custom"][data-theme-radius="pill"] .rounded-md {
+  border-radius: 0.75rem;
+}
+html[data-theme="custom"][data-theme-radius="pill"] .rounded-lg {
+  border-radius: 1rem;
+}
+html[data-theme="custom"][data-theme-radius="pill"] .rounded-xl {
+  border-radius: 1.25rem;
+}
+
+/* Monospace numerals */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 150, 170, 0.2);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 150, 170, 0.35);
+}
