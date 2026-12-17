@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "lastUpdated": "2026-12-17T09:23:12.233Z",
+  "lastUpdated": "2026-12-17T09:24:40.432Z",
   "config": {
     "siteTitle": "My GitMark",
     "siteDescription": "Personal index of GitHub repositories organized by directory and tag.",
@@ -11,7 +11,7 @@
     "dataFile": "data/gitmark.json",
     "autoSyncWithStars": false,
     "showLandingPage": false,
-    "theme": "dark"
+    "theme": "light"
   },
   "categories": [
     {
@@ -49,6 +49,14 @@
       "icon": "Wrench",
       "color": "#f59e0b",
       "order": 4
+    },
+    {
+      "id": "inspiration",
+      "name": "Inspiration",
+      "slug": "inspiration",
+      "icon": "Folder",
+      "color": "#06b6d4",
+      "order": 5
     }
   ],
   "directories": [
@@ -105,6 +113,14 @@
       "icon": "TerminalSquare",
       "categoryId": "tools-cli",
       "order": 1
+    },
+    {
+      "id": "websites",
+      "name": "Websites",
+      "slug": "websites",
+      "categoryId": "inspiration",
+      "icon": "Folder",
+      "order": 1
     }
   ],
   "tags": [
@@ -151,6 +167,43 @@
   ],
   "projects": [],
   "repos": [
+    {
+      "id": "ezshine-awesomesites",
+      "owner": "ezshine",
+      "name": "AwesomeSites",
+      "fullName": "ezshine/AwesomeSites",
+      "url": "https://github.com/ezshine/AwesomeSites",
+      "description": "every websites have been tested and fixed, all can be running in localhost. After clone the repository enter the website's folder, simply start a local HTTP server such as live-server to run the website offline.",
+      "stars": 2020,
+      "forks": 246,
+      "language": "JavaScript",
+      "languageColor": "#f7df1e",
+      "license": "MIT License",
+      "topics": [
+        "awesomesite",
+        "awesomesites",
+        "frontend",
+        "html"
+      ],
+      "avatarUrl": "https://avatars.githubusercontent.com/u/867580?v=4",
+      "defaultBranch": "main",
+      "createdAt": "2026-12-17T09:24:30.171Z",
+      "updatedAt": "2026-12-17T09:24:30.171Z",
+      "directoryId": "websites",
+      "categoryId": "inspiration",
+      "tags": [
+        "awesomesite",
+        "awesomesites",
+        "frontend",
+        "html"
+      ],
+      "projectIds": [],
+      "notes": "",
+      "rating": 5,
+      "status": "bookmarked",
+      "addedAt": "2026-12-17T09:24:30.171Z",
+      "pinned": false
+    },
     {
       "id": "ollama-ollama",
       "owner": "ollama",
