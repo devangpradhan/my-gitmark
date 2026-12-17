@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "lastUpdated": "2026-12-17T11:30:00.000Z",
+  "lastUpdated": "2026-12-17T09:23:12.233Z",
   "config": {
     "siteTitle": "My GitMark",
     "siteDescription": "Personal index of GitHub repositories organized by directory and tag.",
@@ -108,14 +108,46 @@
     }
   ],
   "tags": [
-    { "id": "ai", "name": "ai", "color": "#8b5cf6" },
-    { "id": "agents", "name": "agents", "color": "#ec4899" },
-    { "id": "frontend", "name": "frontend", "color": "#3b82f6" },
-    { "id": "react", "name": "react", "color": "#06b6d4" },
-    { "id": "rust", "name": "rust", "color": "#dea584" },
-    { "id": "cli", "name": "cli", "color": "#10b981" },
-    { "id": "self-hosted", "name": "self-hosted", "color": "#f59e0b" },
-    { "id": "production", "name": "production", "color": "#14b8a6" }
+    {
+      "id": "ai",
+      "name": "ai",
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "agents",
+      "name": "agents",
+      "color": "#ec4899"
+    },
+    {
+      "id": "frontend",
+      "name": "frontend",
+      "color": "#3b82f6"
+    },
+    {
+      "id": "react",
+      "name": "react",
+      "color": "#06b6d4"
+    },
+    {
+      "id": "rust",
+      "name": "rust",
+      "color": "#dea584"
+    },
+    {
+      "id": "cli",
+      "name": "cli",
+      "color": "#10b981"
+    },
+    {
+      "id": "self-hosted",
+      "name": "self-hosted",
+      "color": "#f59e0b"
+    },
+    {
+      "id": "production",
+      "name": "production",
+      "color": "#14b8a6"
+    }
   ],
   "projects": [],
   "repos": [
@@ -132,14 +164,23 @@
       "language": "Go",
       "languageColor": "#00add8",
       "license": "MIT License",
-      "topics": ["llm", "inference", "go"],
+      "topics": [
+        "llm",
+        "inference",
+        "go"
+      ],
       "avatarUrl": "https://avatars.githubusercontent.com/u/142998634?v=4",
       "defaultBranch": "main",
       "createdAt": "2023-06-19T00:00:00Z",
       "updatedAt": "2026-11-20T10:00:00Z",
       "directoryId": "local-llm",
       "categoryId": "ai-ml",
-      "tags": ["ai", "self-hosted", "cli", "production"],
+      "tags": [
+        "ai",
+        "self-hosted",
+        "cli",
+        "production"
+      ],
       "notes": "Provides an OpenAI-compatible HTTP API for local LLM inference.",
       "rating": 5,
       "status": "production",
@@ -159,14 +200,22 @@
       "language": "JavaScript",
       "languageColor": "#f7df1e",
       "license": "MIT License",
-      "topics": ["react", "javascript", "ui"],
+      "topics": [
+        "react",
+        "javascript",
+        "ui"
+      ],
       "avatarUrl": "https://avatars.githubusercontent.com/u/69631?v=4",
       "defaultBranch": "main",
       "createdAt": "2013-05-24T00:00:00Z",
       "updatedAt": "2026-11-22T08:00:00Z",
       "directoryId": "frontend-frameworks",
       "categoryId": "web-dev",
-      "tags": ["frontend", "react", "production"],
+      "tags": [
+        "frontend",
+        "react",
+        "production"
+      ],
       "notes": "Standard UI foundation for single page web applications.",
       "rating": 5,
       "status": "production",
@@ -186,14 +235,21 @@
       "language": "TypeScript",
       "languageColor": "#3178c6",
       "license": "MIT License",
-      "topics": ["components", "tailwind", "react"],
+      "topics": [
+        "components",
+        "tailwind",
+        "react"
+      ],
       "avatarUrl": "https://avatars.githubusercontent.com/u/139895814?v=4",
       "defaultBranch": "main",
       "createdAt": "2023-01-20T00:00:00Z",
       "updatedAt": "2026-11-21T14:30:00Z",
       "directoryId": "ui-components",
       "categoryId": "web-dev",
-      "tags": ["frontend", "react"],
+      "tags": [
+        "frontend",
+        "react"
+      ],
       "notes": "Components are copied directly into the project repository rather than installed as an npm package.",
       "rating": 5,
       "status": "production",
@@ -213,14 +269,22 @@
       "language": "Rust",
       "languageColor": "#dea584",
       "license": "Apache-2.0",
-      "topics": ["python", "rust", "cli"],
+      "topics": [
+        "python",
+        "rust",
+        "cli"
+      ],
       "avatarUrl": "https://avatars.githubusercontent.com/u/115962777?v=4",
       "defaultBranch": "main",
       "createdAt": "2024-02-15T00:00:00Z",
       "updatedAt": "2026-11-23T04:15:00Z",
       "directoryId": "terminal-tools",
       "categoryId": "tools-cli",
-      "tags": ["rust", "cli", "production"],
+      "tags": [
+        "rust",
+        "cli",
+        "production"
+      ],
       "notes": "Drop-in replacement for pip, virtualenv, and poetry.",
       "rating": 5,
       "status": "production",
