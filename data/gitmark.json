@@ -1,16 +1,16 @@
 {
   "version": "1.0.0",
-  "lastUpdated": "2026-11-23T12:00:00.000Z",
+  "lastUpdated": "2026-12-17T11:30:00.000Z",
   "config": {
-    "siteTitle": "GitMark",
+    "siteTitle": "My GitMark",
     "siteDescription": "Personal index of GitHub repositories organized by directory and tag.",
-    "authorName": "Developer",
-    "authorGithub": "github",
-    "githubRepo": "username/gitmark",
+    "authorName": "Devang Pradhan",
+    "authorGithub": "devangpradhan",
+    "githubRepo": "devangpradhan/my-gitmark",
     "githubBranch": "main",
     "dataFile": "data/gitmark.json",
     "autoSyncWithStars": false,
-    "showLandingPage": true,
+    "showLandingPage": false,
     "theme": "dark"
   },
   "categories": [

@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Loader2,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import { GitMarkData } from '../../types';
 import { GitStorageService } from '../../services/gitStorage';
@@ -15,6 +16,8 @@ interface CommitModalProps {
   isOpen: boolean;
   onClose: () => void;
   data: GitMarkData;
+  vaultPassphrase?: string | null;
+  onProvideVaultPassphrase?: (pass: string) => void;
   onCommitSuccess: () => void;
   onOpenSettings: () => void;
 }
@@ -23,12 +26,15 @@ export const CommitModal: React.FC<CommitModalProps> = ({
   isOpen,
   onClose,
   data,
+  vaultPassphrase,
+  onProvideVaultPassphrase,
   onCommitSuccess,
   onOpenSettings,
 }) => {
   const [commitMessage, setCommitMessage] = useState(
     `chore: update bookmarks (${data.repos.length} repositories)`
   );
+  const [manualPassphrase, setManualPassphrase] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successResult, setSuccessResult] = useState<{
@@ -39,12 +45,16 @@ export const CommitModal: React.FC<CommitModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setCommitMessage(`chore: update bookmarks (${data.repos.length} repositories)`);
+      setManualPassphrase('');
       setError(null);
       setSuccessResult(null);
     }
   }, [isOpen, data.repos.length]);
 
   if (!isOpen) return null;
+
+  const isEncrypted = Boolean(data.config.security?.isEncrypted);
+  const activePassphrase = vaultPassphrase || manualPassphrase;
 
   const handleCommit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +63,14 @@ export const CommitModal: React.FC<CommitModalProps> = ({
     setSuccessResult(null);
 
     try {
-      const result = await GitStorageService.commitToGitHub(data, commitMessage);
+      const result = await GitStorageService.commitToGitHub(
+        data,
+        commitMessage,
+        isEncrypted ? activePassphrase : undefined
+      );
+      if (isEncrypted && manualPassphrase && onProvideVaultPassphrase) {
+        onProvideVaultPassphrase(manualPassphrase);
+      }
       setSuccessResult(result);
       onCommitSuccess();
     } catch (err: unknown) {
@@ -90,9 +107,33 @@ export const CommitModal: React.FC<CommitModalProps> = ({
         {/* Content */}
         <form onSubmit={handleCommit} className="p-5 space-y-3.5 text-xs">
           
-          <div className="p-3 rounded-md bg-slate-100 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-600 dark:text-dark-300">
-            Target repository: <span className="font-mono font-medium text-slate-900 dark:text-white">{data.config.githubRepo}</span> ({data.config.githubBranch})
+          <div className="p-3 rounded-md bg-slate-100 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-600 dark:text-dark-300 flex items-center justify-between gap-2">
+            <span className="truncate">
+              Target: <span className="font-mono font-medium text-slate-900 dark:text-white">{data.config.githubRepo}</span> ({data.config.githubBranch})
+            </span>
+            {isEncrypted && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono text-[10px] shrink-0">
+                <Lock className="w-2.5 h-2.5" />
+                AES-256
+              </span>
+            )}
           </div>
+
+          {isEncrypted && !vaultPassphrase && (
+            <div>
+              <label className="block font-medium text-slate-700 dark:text-dark-300 mb-1">
+                Access passphrase (required to encrypt vault before push)
+              </label>
+              <input
+                type="password"
+                value={manualPassphrase}
+                onChange={(e) => setManualPassphrase(e.target.value)}
+                placeholder="Enter your vault access passphrase..."
+                required
+                className="w-full px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-900 dark:text-white focus:outline-none font-mono text-xs"
+              />
+            </div>
+          )}
 
           {(!hasToken || isPlaceholderRepo) && (
             <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-start gap-2">

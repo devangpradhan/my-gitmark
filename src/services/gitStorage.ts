@@ -1,11 +1,34 @@
 import { GitMarkConfig, GitMarkData } from '../types';
 import { INITIAL_GITMARK_DATA } from '../data/defaultData';
+import { encryptVault } from './cryptoService';
 
 const STORAGE_KEY = 'gitmark_data_v1';
+const SESSION_DATA_KEY = 'gitmark_session_data_v1';
+const SESSION_ADMIN_KEY = 'gitmark_session_admin_v1';
 const DIRTY_KEY = 'gitmark_has_uncommitted_v1';
 const TOKEN_KEY = 'gitmark_github_token';
 const LANDING_DISMISSED_KEY = 'gitmark_landing_dismissed_v1';
 const PLACEHOLDER_REPO = 'username/gitmark';
+
+/**
+ * Scope browser storage keys by host and GitHub Pages repository subpath so
+ * multiple GitMark deployments on the same <user>.github.io origin never overwrite each other.
+ */
+export function getStorageScope(): string {
+  if (typeof window === 'undefined' || !window.location) {
+    return 'default';
+  }
+  const host = (window.location.hostname || '').toLowerCase();
+  const firstSegment = (window.location.pathname || '').split('/').filter(Boolean)[0];
+  if (host.endsWith('.github.io')) {
+    return `${host}:${(firstSegment || 'root').toLowerCase()}`;
+  }
+  return host || 'default';
+}
+
+function scopedKey(baseKey: string): string {
+  return `${baseKey}:${getStorageScope()}`;
+}
 
 /**
  * Encode a UTF-8 string into Base64 without deprecated escape/unescape helpers.
@@ -84,6 +107,10 @@ function withResolvedConfig(data: GitMarkData): GitMarkData {
   };
 }
 
+export function isEncryptedLockedData(data: GitMarkData): boolean {
+  return Boolean(data.config.security?.isEncrypted && data.encryptedVault);
+}
+
 function parseRepoPath(repoPath: string): { owner: string; repo: string } {
   const parts = repoPath.trim().split('/').filter(Boolean);
   if (parts.length !== 2) {
@@ -111,7 +138,7 @@ async function extractGitHubError(res: Response, fallback: string): Promise<stri
 export class GitStorageService {
   static hasUncommittedChanges(): boolean {
     try {
-      return localStorage.getItem(DIRTY_KEY) === 'true';
+      return localStorage.getItem(scopedKey(DIRTY_KEY)) === 'true';
     } catch {
       return false;
     }
@@ -120,9 +147,42 @@ export class GitStorageService {
   static setUncommittedChanges(dirty: boolean): void {
     try {
       if (dirty) {
-        localStorage.setItem(DIRTY_KEY, 'true');
+        localStorage.setItem(scopedKey(DIRTY_KEY), 'true');
       } else {
-        localStorage.removeItem(DIRTY_KEY);
+        localStorage.removeItem(scopedKey(DIRTY_KEY));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  static isAdminSessionUnlocked(): boolean {
+    try {
+      if (typeof sessionStorage === 'undefined') return false;
+      return sessionStorage.getItem(scopedKey(SESSION_ADMIN_KEY)) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  static setAdminSessionUnlocked(unlocked: boolean): void {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      if (unlocked) {
+        sessionStorage.setItem(scopedKey(SESSION_ADMIN_KEY), 'true');
+      } else {
+        sessionStorage.removeItem(scopedKey(SESSION_ADMIN_KEY));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  static clearUnlockedVaultSession(): void {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(scopedKey(SESSION_DATA_KEY));
+        sessionStorage.removeItem(scopedKey(SESSION_ADMIN_KEY));
       }
     } catch {
       // ignore storage errors
@@ -131,13 +191,29 @@ export class GitStorageService {
 
   /**
    * Load GitMark data:
-   * - Uses localStorage if valid and either dirty or at least as recent as the bundled data/gitmark.json.
+   * - Checks sessionStorage first (for unlocked encrypted vault sessions).
+   * - Otherwise checks localStorage if valid and either dirty or at least as recent as the bundled data/gitmark.json.
    * - Otherwise refreshes from bundled data/gitmark.json so deployed commits appear automatically.
    */
   static loadData(): GitMarkData {
     const seed = withResolvedConfig(INITIAL_GITMARK_DATA);
+
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      if (typeof sessionStorage !== 'undefined') {
+        const sessionRaw = sessionStorage.getItem(scopedKey(SESSION_DATA_KEY));
+        if (sessionRaw) {
+          const parsedSession = JSON.parse(sessionRaw);
+          if (isValidGitMarkData(parsedSession)) {
+            return withResolvedConfig(parsedSession);
+          }
+        }
+      }
+    } catch {
+      // ignore sessionStorage errors
+    }
+
+    try {
+      const stored = localStorage.getItem(scopedKey(STORAGE_KEY));
       if (stored) {
         const parsed = JSON.parse(stored);
         if (isValidGitMarkData(parsed)) {
@@ -157,18 +233,35 @@ export class GitStorageService {
   }
 
   /**
-   * Save GitMark data to localStorage
+   * Save GitMark data locally.
+   * When Private Encrypted Vault is enabled, plaintext data stays strictly in sessionStorage (never localStorage).
    */
   static saveDataLocally(data: GitMarkData, markDirty: boolean = true): void {
     const nextData: GitMarkData = {
       ...data,
       lastUpdated: new Date().toISOString(),
     };
+    const isEncryptedMode = Boolean(nextData.config.security?.isEncrypted);
+
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextData, null, 2));
+      if (isEncryptedMode && !nextData.encryptedVault) {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(scopedKey(SESSION_DATA_KEY), JSON.stringify(nextData));
+        }
+        // Ensure plaintext is never persisted to localStorage in encrypted vault mode
+        const existingStored = localStorage.getItem(scopedKey(STORAGE_KEY));
+        if (existingStored) {
+          const parsed = JSON.parse(existingStored);
+          if (isValidGitMarkData(parsed) && !parsed.encryptedVault) {
+            localStorage.removeItem(scopedKey(STORAGE_KEY));
+          }
+        }
+      } else {
+        localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(nextData, null, 2));
+      }
       this.setUncommittedChanges(markDirty);
     } catch (e) {
-      console.error('Failed to persist GitMark data to localStorage:', e);
+      console.error('Failed to persist GitMark data:', e);
     }
   }
 
@@ -177,8 +270,11 @@ export class GitStorageService {
    */
   static discardLocalChanges(): GitMarkData {
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(DIRTY_KEY);
+      localStorage.removeItem(scopedKey(STORAGE_KEY));
+      localStorage.removeItem(scopedKey(DIRTY_KEY));
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(scopedKey(SESSION_DATA_KEY));
+      }
     } catch {
       // ignore storage errors
     }
@@ -190,7 +286,7 @@ export class GitStorageService {
    */
   static getGitHubToken(): string {
     try {
-      return localStorage.getItem(TOKEN_KEY) || '';
+      return localStorage.getItem(scopedKey(TOKEN_KEY)) || '';
     } catch {
       return '';
     }
@@ -199,9 +295,9 @@ export class GitStorageService {
   static setGitHubToken(token: string): void {
     try {
       if (token && token.trim()) {
-        localStorage.setItem(TOKEN_KEY, token.trim());
+        localStorage.setItem(scopedKey(TOKEN_KEY), token.trim());
       } else {
-        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(scopedKey(TOKEN_KEY));
       }
     } catch {
       // ignore storage errors
@@ -210,7 +306,7 @@ export class GitStorageService {
 
   static hasDismissedLanding(): boolean {
     try {
-      return localStorage.getItem(LANDING_DISMISSED_KEY) === 'true';
+      return localStorage.getItem(scopedKey(LANDING_DISMISSED_KEY)) === 'true';
     } catch {
       return false;
     }
@@ -219,9 +315,9 @@ export class GitStorageService {
   static setLandingDismissed(dismissed: boolean): void {
     try {
       if (dismissed) {
-        localStorage.setItem(LANDING_DISMISSED_KEY, 'true');
+        localStorage.setItem(scopedKey(LANDING_DISMISSED_KEY), 'true');
       } else {
-        localStorage.removeItem(LANDING_DISMISSED_KEY);
+        localStorage.removeItem(scopedKey(LANDING_DISMISSED_KEY));
       }
     } catch {
       // ignore storage errors
@@ -280,7 +376,10 @@ export class GitStorageService {
 
     const resolved = withResolvedConfig(parsed);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(resolved, null, 2));
+      localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(resolved, null, 2));
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(scopedKey(SESSION_DATA_KEY));
+      }
       this.setUncommittedChanges(false);
     } catch {
       // ignore storage errors
@@ -295,7 +394,8 @@ export class GitStorageService {
    */
   static async commitToGitHub(
     data: GitMarkData,
-    commitMessage: string = 'chore(gitmark): update repository bookmarks and categories'
+    commitMessage: string = 'chore(gitmark): update repository bookmarks and categories',
+    vaultPassphrase?: string
   ): Promise<{ success: boolean; commitUrl?: string; message: string }> {
     const token = this.getGitHubToken();
     if (!token) {
@@ -337,11 +437,46 @@ export class GitStorageService {
       throw new Error(msg);
     }
 
-    // 2. Prepare payload
-    const committedData: GitMarkData = {
-      ...data,
-      lastUpdated: new Date().toISOString(),
-    };
+    // 2. Prepare payload (encrypt collections if Private Encrypted Vault is enabled)
+    const now = new Date().toISOString();
+    const isEncrypted = Boolean(data.config.security?.isEncrypted);
+    let committedData: GitMarkData;
+
+    if (isEncrypted) {
+      if (!vaultPassphrase) {
+        throw new Error(
+          'Access passphrase is required to encrypt your private vault before committing.'
+        );
+      }
+      const encryptedVault = await encryptVault(
+        {
+          categories: data.categories,
+          directories: data.directories,
+          tags: data.tags,
+          projects: data.projects || [],
+          repos: data.repos,
+        },
+        vaultPassphrase
+      );
+      committedData = {
+        version: data.version,
+        lastUpdated: now,
+        config: data.config,
+        categories: [],
+        directories: [],
+        tags: [],
+        projects: [],
+        repos: [],
+        encryptedVault,
+      };
+    } else {
+      const { encryptedVault: _removed, ...plainData } = data;
+      committedData = {
+        ...plainData,
+        lastUpdated: now,
+      };
+    }
+
     const contentString = JSON.stringify(committedData, null, 2) + '\n';
     const base64Content = encodeBase64Utf8(contentString);
 
@@ -372,13 +507,22 @@ export class GitStorageService {
     const result = await putRes.json();
     const commitUrl = result.commit?.html_url || `https://github.com/${owner}/${repo}/commits/${branch}`;
 
-    // Update local storage cache and clear uncommitted flag
-    this.saveDataLocally(committedData, false);
+    // Update local cache cleanly and clear uncommitted flag
+    if (isEncrypted) {
+      try {
+        localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(committedData, null, 2));
+      } catch {
+        // ignore storage errors
+      }
+      this.saveDataLocally({ ...data, lastUpdated: now }, false);
+    } else {
+      this.saveDataLocally(committedData, false);
+    }
 
     return {
       success: true,
       commitUrl,
-      message: `Successfully committed ${committedData.repos.length} repos to ${owner}/${repo} on branch ${branch}!`,
+      message: `Successfully committed ${data.repos.length} repos${isEncrypted ? ' (encrypted)' : ''} to ${owner}/${repo} on branch ${branch}!`,
     };
   }
 

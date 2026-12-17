@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Loader2,
   Palette,
+  Shield,
 } from 'lucide-react';
 import { GitMarkConfig, GitMarkData } from '../../types';
 import { GitStorageService } from '../../services/gitStorage';
@@ -23,6 +24,7 @@ interface SettingsModalProps {
   onSyncFromGitHub: (syncedData: GitMarkData) => void;
   onDiscardChanges: () => void;
   onOpenThemeModal?: () => void;
+  onOpenSecurityModal?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -34,6 +36,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSyncFromGitHub,
   onDiscardChanges,
   onOpenThemeModal,
+  onOpenSecurityModal,
 }) => {
   const [token, setToken] = useState(GitStorageService.getGitHubToken());
   const [siteTitle, setSiteTitle] = useState(config.siteTitle);
@@ -286,6 +289,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="px-2.5 py-1.5 rounded-md bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-medium transition-colors shrink-0"
               >
                 Customize theme
+              </button>
+            </div>
+          )}
+
+          {onOpenSecurityModal && (
+            <div className="p-3 rounded-md bg-slate-50 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
+                  <Shield className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Security &amp; Privacy</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-dark-400 mt-0.5">
+                  Admin lock: <span className="font-mono">{config.security?.adminLockEnabled ? 'On' : 'Off'}</span> ·
+                  Vault: <span className="font-mono">{config.security?.isEncrypted ? 'Encrypted' : 'Public'}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSecurityModal();
+                }}
+                className="px-2.5 py-1.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium transition-colors shrink-0"
+              >
+                Configure
               </button>
             </div>
           )}

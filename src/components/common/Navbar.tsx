@@ -11,6 +11,7 @@ import {
   Unlock,
   Download,
   Menu,
+  Shield,
 } from 'lucide-react';
 
 import { ThemeMode } from '../../types';
@@ -25,9 +26,13 @@ interface NavbarProps {
   onOpenCommit: () => void;
   onOpenExport: () => void;
   onOpenSettings: () => void;
+  onOpenSecurity?: () => void;
   onOpenThemeModal: () => void;
   onOpenLanding?: () => void;
   onToggleMobileSidebar?: () => void;
+  isAdminLocked?: boolean;
+  adminLockEnabled?: boolean;
+  onLockSession?: () => void;
   isDark: boolean;
   themeMode: ThemeMode;
   toggleTheme: () => void;
@@ -46,9 +51,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCommit,
   onOpenExport,
   onOpenSettings,
+  onOpenSecurity,
   onOpenThemeModal,
   onOpenLanding,
   onToggleMobileSidebar,
+  isAdminLocked = false,
+  adminLockEnabled = false,
+  onLockSession,
   isDark,
   themeMode,
   toggleTheme,
@@ -165,6 +174,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
                 : 'bg-slate-100 dark:bg-dark-800 border-slate-200 dark:border-dark-700 text-slate-600 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white'
             }`}
+            title={isAdminLocked ? 'Unlock Admin mode' : isCmsMode ? 'Switch to Reader mode' : 'Switch to Admin mode'}
           >
             {isCmsMode ? (
               <>
@@ -174,10 +184,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <>
                 <Lock className="w-3 h-3" />
-                <span className="hidden sm:inline">Reader</span>
+                <span className="hidden sm:inline">{isAdminLocked ? 'Read-Only' : 'Reader'}</span>
               </>
             )}
           </button>
+
+          {adminLockEnabled && !isAdminLocked && onLockSession && (
+            <button
+              type="button"
+              onClick={onLockSession}
+              className="p-1.5 rounded-md text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
+              title="Lock Admin & Vault"
+              aria-label="Lock Admin and Vault"
+            >
+              <Lock className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {isCmsMode && (
             <>
@@ -219,31 +241,52 @@ export const Navbar: React.FC<NavbarProps> = ({
             <FileDown className="w-3.5 h-3.5" />
           </button>
 
+          {/* Security & Privacy */}
+          {onOpenSecurity && !isAdminLocked && (
+            <button
+              type="button"
+              onClick={onOpenSecurity}
+              className={`p-1.5 rounded-md transition-colors ${
+                adminLockEnabled
+                  ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
+                  : 'text-slate-500 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
+              }`}
+              title="Security & Privacy"
+              aria-label="Security and Privacy"
+            >
+              <Shield className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {/* Settings */}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="p-1.5 rounded-md text-slate-500 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
-            title="Settings"
-            aria-label="Settings"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
+          {!isAdminLocked && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="p-1.5 rounded-md text-slate-500 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800 transition-colors"
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {/* Custom Theme & CSS Studio */}
-          <button
-            type="button"
-            onClick={onOpenThemeModal}
-            className={`p-1.5 rounded-md transition-colors ${
-              themeMode === 'custom'
-                ? 'text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
-                : 'text-slate-500 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
-            }`}
-            title="Customize theme & custom CSS"
-            aria-label="Customize theme and custom CSS"
-          >
-            <Palette className="w-3.5 h-3.5" />
-          </button>
+          {!isAdminLocked && (
+            <button
+              type="button"
+              onClick={onOpenThemeModal}
+              className={`p-1.5 rounded-md transition-colors ${
+                themeMode === 'custom'
+                  ? 'text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
+                  : 'text-slate-500 dark:text-dark-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-dark-800'
+              }`}
+              title="Customize theme & custom CSS"
+              aria-label="Customize theme and custom CSS"
+            >
+              <Palette className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {/* Theme quick toggle */}
           <button

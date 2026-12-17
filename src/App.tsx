@@ -20,7 +20,11 @@ import { ExportModal } from './components/export/ExportModal';
 import { CategoryModal } from './components/directories/CategoryModal';
 import { ProjectModal } from './components/projects/ProjectModal';
 import { LandingPage } from './components/landing/LandingPage';
-import { GitStorageService } from './services/gitStorage';
+import { VaultUnlockScreen } from './components/security/VaultUnlockScreen';
+import { AdminUnlockModal } from './components/security/AdminUnlockModal';
+import { SecurityModal } from './components/security/SecurityModal';
+import { GitStorageService, isEncryptedLockedData } from './services/gitStorage';
+import { VaultContent } from './services/cryptoService';
 import {
   applyThemeToDocument,
   clearViewerThemeOverride,
@@ -36,6 +40,7 @@ import {
   Project,
   GitMarkConfig,
   GitMarkData,
+  GitMarkSecurityConfig,
   CustomThemeConfig,
   ThemeMode,
 } from './types';
@@ -63,9 +68,17 @@ export const App: React.FC = () => {
   const [onlyPinned, setOnlyPinned] = useState(false);
   const [sortBy, setSortBy] = useState<'stars' | 'name' | 'rating' | 'updated'>('stars');
 
-  // UI Modes
+  // UI Modes & Security
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() =>
+    GitStorageService.isAdminSessionUnlocked()
+  );
+  const [vaultPassphrase, setVaultPassphrase] = useState<string | null>(null);
   const [isCmsMode, setIsCmsMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
+    const initial = GitStorageService.loadData();
+    if (initial.config.security?.adminLockEnabled && !GitStorageService.isAdminSessionUnlocked()) {
+      return false;
+    }
     const isLocal =
       window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     return Boolean(GitStorageService.getGitHubToken()) || isLocal;
@@ -96,7 +109,14 @@ export const App: React.FC = () => {
   const [categoryModalTargetCat, setCategoryModalTargetCat] = useState<string | undefined>(undefined);
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [isAdminUnlockModalOpen, setIsAdminUnlockModalOpen] = useState(false);
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+
+  const adminLockEnabled = Boolean(data.config.security?.adminLockEnabled);
+  const isAdminLocked = adminLockEnabled && !isAdminUnlocked;
+  const effectiveCmsMode = isCmsMode && !isAdminLocked;
+  const isVaultLocked = isEncryptedLockedData(data);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -482,7 +502,7 @@ export const App: React.FC = () => {
 
   const handleQuickToggleTheme = () => {
     const nextMode: ThemeMode = isDark ? 'light' : 'dark';
-    if (isCmsMode) {
+    if (effectiveCmsMode) {
       clearViewerThemeOverride();
       setViewerThemeOverride(null);
       updateData({
@@ -511,7 +531,7 @@ export const App: React.FC = () => {
 
   const handleSaveTheme = (theme: ThemeMode, customTheme: CustomThemeConfig) => {
     setThemePreview(null);
-    if (isCmsMode) {
+    if (effectiveCmsMode) {
       clearViewerThemeOverride();
       setViewerThemeOverride(null);
       updateData({
@@ -539,14 +559,76 @@ export const App: React.FC = () => {
     const resetData = GitStorageService.discardLocalChanges();
     setData(resetData);
     setHasUncommittedChanges(false);
+    setVaultPassphrase(null);
+  };
+
+  const handleToggleCmsMode = (nextVal: boolean) => {
+    if (nextVal && isAdminLocked) {
+      setIsAdminUnlockModalOpen(true);
+      return;
+    }
+    setIsCmsMode(nextVal);
+  };
+
+  const handleUnlockAdmin = () => {
+    GitStorageService.setAdminSessionUnlocked(true);
+    setIsAdminUnlocked(true);
+    setIsCmsMode(true);
+  };
+
+  const handleLockSession = () => {
+    setIsCmsMode(false);
+    setIsAdminUnlocked(false);
+    setVaultPassphrase(null);
+    GitStorageService.setAdminSessionUnlocked(false);
+    if (data.config.security?.isEncrypted) {
+      GitStorageService.clearUnlockedVaultSession();
+      setData(GitStorageService.loadData());
+    }
+  };
+
+  const handleUnlockVault = (content: VaultContent, passphrase: string) => {
+    const { encryptedVault: _removed, ...rest } = data;
+    const unlocked: GitMarkData = {
+      ...rest,
+      ...content,
+    };
+    setVaultPassphrase(passphrase);
+    setData(unlocked);
+    GitStorageService.saveDataLocally(unlocked, false);
+    setHasUncommittedChanges(false);
+  };
+
+  const handleSaveSecurity = (nextSecurity: GitMarkSecurityConfig, nextVaultPassphrase?: string) => {
+    if (nextSecurity.adminLockEnabled) {
+      GitStorageService.setAdminSessionUnlocked(true);
+      setIsAdminUnlocked(true);
+      setIsCmsMode(true);
+    }
+    if (nextVaultPassphrase) {
+      setVaultPassphrase(nextVaultPassphrase);
+    } else if (!nextSecurity.isEncrypted) {
+      setVaultPassphrase(null);
+    }
+    updateData({
+      ...data,
+      config: {
+        ...data.config,
+        security: nextSecurity,
+      },
+    });
   };
 
   const handleEnterWorkspace = (openSettings: boolean = false) => {
     GitStorageService.setLandingDismissed(true);
     setShowLanding(false);
     if (openSettings) {
-      setIsCmsMode(true);
-      setIsSettingsModalOpen(true);
+      if (isAdminLocked) {
+        setIsAdminUnlockModalOpen(true);
+      } else {
+        setIsCmsMode(true);
+        setIsSettingsModalOpen(true);
+      }
     }
   };
 
@@ -564,6 +646,18 @@ export const App: React.FC = () => {
     );
   }
 
+  if (isVaultLocked) {
+    return (
+      <VaultUnlockScreen
+        data={data}
+        isDark={isDark}
+        onToggleTheme={handleQuickToggleTheme}
+        onUnlockVault={handleUnlockVault}
+        onOpenLanding={data.config.showLandingPage !== false ? () => setShowLanding(true) : undefined}
+      />
+    );
+  }
+
   return (
     <div className="gl-app min-h-screen flex flex-col bg-slate-50 dark:bg-dark-950 text-slate-900 dark:text-dark-200 bg-radial-glow transition-colors">
       
@@ -572,15 +666,19 @@ export const App: React.FC = () => {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         searchInputRef={searchInputRef}
-        isCmsMode={isCmsMode}
-        setIsCmsMode={setIsCmsMode}
+        isCmsMode={effectiveCmsMode}
+        setIsCmsMode={handleToggleCmsMode}
         onOpenStarImporter={() => setIsStarImporterOpen(true)}
         onOpenCommit={() => setIsCommitModalOpen(true)}
         onOpenExport={() => setIsExportModalOpen(true)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
+        onOpenSecurity={() => setIsSecurityModalOpen(true)}
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
         onOpenLanding={() => setShowLanding(true)}
         onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
+        isAdminLocked={isAdminLocked}
+        adminLockEnabled={adminLockEnabled}
+        onLockSession={handleLockSession}
         isDark={isDark}
         themeMode={resolvedTheme.mode}
         toggleTheme={handleQuickToggleTheme}
@@ -610,7 +708,7 @@ export const App: React.FC = () => {
           setSelectedStatus={setSelectedStatus}
           onlyPinned={onlyPinned}
           setOnlyPinned={setOnlyPinned}
-          isCmsMode={isCmsMode}
+          isCmsMode={effectiveCmsMode}
           onAddCategory={() => {
             setCategoryModalIsFolder(false);
             setCategoryModalTargetCat(undefined);
@@ -700,7 +798,7 @@ export const App: React.FC = () => {
                 </select>
               </div>
 
-              {isCmsMode && currentProject && (
+              {effectiveCmsMode && currentProject && (
                 <button
                   type="button"
                   onClick={() => {
@@ -714,7 +812,7 @@ export const App: React.FC = () => {
                 </button>
               )}
 
-              {isCmsMode && (
+              {effectiveCmsMode && (
                 <button
                   type="button"
                   onClick={() => {
@@ -731,7 +829,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* Uncommitted changes banner */}
-          {hasUncommittedChanges && isCmsMode && (
+          {hasUncommittedChanges && effectiveCmsMode && (
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 dark:text-blue-400">
               <div className="flex items-center gap-2">
                 <UploadCloud className="w-3.5 h-3.5 text-blue-500 shrink-0" />
@@ -773,7 +871,7 @@ export const App: React.FC = () => {
                     category={category}
                     directory={directory}
                     projects={repoProjects}
-                    isCmsMode={isCmsMode}
+                    isCmsMode={effectiveCmsMode}
                     onEdit={(r) => {
                       setEditingRepo(r);
                       setIsRepoModalOpen(true);
@@ -795,7 +893,7 @@ export const App: React.FC = () => {
               <p className="text-slate-400 dark:text-dark-500 mt-0.5 mb-3">
                 Change search terms or add a new repository.
               </p>
-              {isCmsMode && (
+              {effectiveCmsMode && (
                 <button
                   type="button"
                   onClick={() => {
@@ -847,6 +945,8 @@ export const App: React.FC = () => {
         isOpen={isCommitModalOpen}
         onClose={() => setIsCommitModalOpen(false)}
         data={data}
+        vaultPassphrase={vaultPassphrase}
+        onProvideVaultPassphrase={(pass) => setVaultPassphrase(pass)}
         onCommitSuccess={() => setHasUncommittedChanges(false)}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
       />
@@ -860,9 +960,13 @@ export const App: React.FC = () => {
         onSyncFromGitHub={(synced) => {
           setData(synced);
           setHasUncommittedChanges(false);
+          if (isEncryptedLockedData(synced)) {
+            setVaultPassphrase(null);
+          }
         }}
         onDiscardChanges={handleDiscardChanges}
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
+        onOpenSecurityModal={() => setIsSecurityModalOpen(true)}
       />
 
       <ThemeModal
@@ -873,7 +977,7 @@ export const App: React.FC = () => {
         }}
         currentTheme={persistedThemeSource.theme}
         currentCustomTheme={persistedThemeSource.customTheme}
-        isCmsMode={isCmsMode}
+        isCmsMode={effectiveCmsMode}
         onPreview={handlePreviewTheme}
         onSave={handleSaveTheme}
         onResetToSiteDefault={handleResetToSiteDefaultTheme}
@@ -884,6 +988,7 @@ export const App: React.FC = () => {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         data={data}
+        canImport={effectiveCmsMode}
         onImportSuccess={(imported) => {
           setData(imported);
           setHasUncommittedChanges(true);
@@ -908,6 +1013,21 @@ export const App: React.FC = () => {
         repos={data.repos}
         editingProject={editingProject}
         onSaveProject={handleSaveProject}
+      />
+
+      <AdminUnlockModal
+        isOpen={isAdminUnlockModalOpen}
+        onClose={() => setIsAdminUnlockModalOpen(false)}
+        config={data.config}
+        onUnlockSuccess={handleUnlockAdmin}
+      />
+
+      <SecurityModal
+        isOpen={isSecurityModalOpen}
+        onClose={() => setIsSecurityModalOpen(false)}
+        security={data.config.security}
+        hasActiveVaultPassphrase={Boolean(vaultPassphrase)}
+        onSaveSecurity={handleSaveSecurity}
       />
 
       {/* In-app Confirmation Modal */}

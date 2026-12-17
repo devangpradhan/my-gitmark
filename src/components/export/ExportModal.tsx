@@ -16,6 +16,7 @@ interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   data: GitMarkData;
+  canImport?: boolean;
   onImportSuccess: (imported: GitMarkData) => void;
 }
 
@@ -23,6 +24,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
   onClose,
   data,
+  canImport = true,
   onImportSuccess,
 }) => {
   const [activeTab, setActiveTab] = useState<'markdown' | 'json'>('markdown');
@@ -182,16 +184,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <span>Download JSON</span>
                 </button>
 
-                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 text-slate-700 dark:text-white font-medium cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Import JSON file</span>
-                  <input
-                    type="file"
-                    accept=".json"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
-                </label>
+                {canImport && (
+                  <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-dark-800 hover:bg-slate-200 text-slate-700 dark:text-white font-medium cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Import JSON file</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
               </div>
 
               {importError && (

@@ -95,6 +95,23 @@ export interface CustomThemeConfig {
   customCss: string;
 }
 
+export interface EncryptedVaultPayload {
+  version: 1;
+  algorithm: 'AES-GCM';
+  kdf: 'PBKDF2';
+  iterations: number;
+  salt: string;
+  iv: string;
+  ciphertext: string;
+}
+
+export interface GitMarkSecurityConfig {
+  adminLockEnabled: boolean;
+  adminPasscodeHash?: string;
+  adminPasscodeSalt?: string;
+  isEncrypted: boolean;
+}
+
 export interface GitMarkConfig {
   siteTitle: string;
   siteDescription: string;
@@ -109,6 +126,7 @@ export interface GitMarkConfig {
   showLandingPage?: boolean;
   theme: ThemeMode;
   customTheme?: CustomThemeConfig;
+  security?: GitMarkSecurityConfig;
 }
 
 export interface GitMarkData {
@@ -120,6 +138,7 @@ export interface GitMarkData {
   tags: Tag[];
   projects: Project[];
   repos: RepoBookmark[];
+  encryptedVault?: EncryptedVaultPayload;
 }
 
 export interface GitHubApiResponse {

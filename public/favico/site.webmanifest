@@ -1,6 +1,6 @@
 {
-  "name": "GitMark",
-  "short_name": "GitMark",
+  "name": "My GitMark",
+  "short_name": "My GitMark",
   "icons": [
     {
       "src": "./android-chrome-192x192.png",

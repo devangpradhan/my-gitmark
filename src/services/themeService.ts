@@ -3,6 +3,18 @@ import { CustomThemeConfig, GitMarkConfig, ThemeBorderRadius, ThemeMode } from '
 const VIEWER_THEME_KEY = 'gitmark_viewer_theme_v1';
 const CUSTOM_CSS_ELEMENT_ID = 'gitmark-custom-css';
 
+function getScopedViewerThemeKey(): string {
+  if (typeof window === 'undefined' || !window.location) {
+    return `${VIEWER_THEME_KEY}:default`;
+  }
+  const host = (window.location.hostname || '').toLowerCase();
+  const firstSegment = (window.location.pathname || '').split('/').filter(Boolean)[0];
+  const scope = host.endsWith('.github.io')
+    ? `${host}:${(firstSegment || 'root').toLowerCase()}`
+    : host || 'default';
+  return `${VIEWER_THEME_KEY}:${scope}`;
+}
+
 export const DEFAULT_CUSTOM_THEME: CustomThemeConfig = {
   name: 'Midnight Blue',
   baseMode: 'dark',
@@ -354,7 +366,7 @@ export interface ViewerThemePreference {
 export function loadViewerThemeOverride(): ViewerThemePreference | null {
   try {
     if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(VIEWER_THEME_KEY);
+    const raw = localStorage.getItem(getScopedViewerThemeKey());
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ViewerThemePreference>;
     if (
@@ -377,7 +389,7 @@ export function loadViewerThemeOverride(): ViewerThemePreference | null {
 export function saveViewerThemeOverride(pref: ViewerThemePreference): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(VIEWER_THEME_KEY, JSON.stringify(pref));
+    localStorage.setItem(getScopedViewerThemeKey(), JSON.stringify(pref));
   } catch {
     // ignore storage errors
   }
@@ -386,7 +398,7 @@ export function saveViewerThemeOverride(pref: ViewerThemePreference): void {
 export function clearViewerThemeOverride(): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(VIEWER_THEME_KEY);
+    localStorage.removeItem(getScopedViewerThemeKey());
   } catch {
     // ignore storage errors
   }
