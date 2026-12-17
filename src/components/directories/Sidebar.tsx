@@ -42,6 +42,8 @@ interface SidebarProps {
   isCmsMode: boolean;
   onAddCategory: () => void;
   onAddDirectory: (categoryId?: string) => void;
+  onEditCategory: (category: Category) => void;
+  onEditDirectory: (directory: Directory) => void;
   onDeleteCategory: (category: Category) => void;
   onDeleteDirectory: (directory: Directory) => void;
   onAddProject: () => void;
@@ -88,6 +90,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCmsMode,
   onAddCategory,
   onAddDirectory,
+  onEditCategory,
+  onEditDirectory,
   onDeleteCategory,
   onDeleteDirectory,
   onAddProject,
@@ -237,15 +241,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                   </button>
                   {isCmsMode && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCategory(cat)}
-                      className="p-1 rounded text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                      title={`Delete ${cat.name}`}
-                      aria-label={`Delete category ${cat.name}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onEditCategory(cat)}
+                        className="p-1 rounded text-slate-400 hover:text-blue-500"
+                        title={`Edit ${cat.name}`}
+                        aria-label={`Edit category ${cat.name}`}
+                      >
+                        <Edit2 className="w-2.5 h-2.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCategory(cat)}
+                        className="p-1 rounded text-slate-400 hover:text-rose-500"
+                        title={`Delete ${cat.name}`}
+                        aria-label={`Delete category ${cat.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -276,15 +291,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             </span>
                           </button>
                           {isCmsMode && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteDirectory(dir)}
-                              className="p-0.5 rounded text-slate-400 hover:text-rose-500 opacity-0 group-hover/dir:opacity-100 transition-opacity shrink-0"
-                              title={`Delete ${dir.name}`}
-                              aria-label={`Delete directory ${dir.name}`}
-                            >
-                              <Trash2 className="w-2.5 h-2.5" />
-                            </button>
+                            <div className="flex items-center opacity-100 md:opacity-0 md:group-hover/dir:opacity-100 transition-opacity shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onEditDirectory(dir)}
+                                className="p-0.5 rounded text-slate-400 hover:text-blue-500"
+                                title={`Edit ${dir.name}`}
+                                aria-label={`Edit directory ${dir.name}`}
+                              >
+                                <Edit2 className="w-2.5 h-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteDirectory(dir)}
+                                className="p-0.5 rounded text-slate-400 hover:text-rose-500"
+                                title={`Delete ${dir.name}`}
+                                aria-label={`Delete directory ${dir.name}`}
+                              >
+                                <Trash2 className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
                           )}
                         </div>
                       );

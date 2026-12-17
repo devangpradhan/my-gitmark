@@ -107,6 +107,8 @@ export const App: React.FC = () => {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [categoryModalIsFolder, setCategoryModalIsFolder] = useState(false);
   const [categoryModalTargetCat, setCategoryModalTargetCat] = useState<string | undefined>(undefined);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editingDirectory, setEditingDirectory] = useState<Directory | null>(null);
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isAdminUnlockModalOpen, setIsAdminUnlockModalOpen] = useState(false);
@@ -345,11 +347,83 @@ export const App: React.FC = () => {
   };
 
   const handleSaveCategory = (cat: Category) => {
-    updateData({ ...data, categories: [...data.categories, cat] });
+    const exists = data.categories.some((c) => c.id === cat.id);
+    const nextCategories = exists
+      ? data.categories.map((c) => (c.id === cat.id ? cat : c))
+      : [...data.categories, cat];
+    updateData({ ...data, categories: nextCategories });
   };
 
   const handleSaveDirectory = (dir: Directory) => {
-    updateData({ ...data, directories: [...data.directories, dir] });
+    const exists = data.directories.some((d) => d.id === dir.id);
+    const nextDirectories = exists
+      ? data.directories.map((d) => (d.id === dir.id ? dir : d))
+      : [...data.directories, dir];
+    updateData({ ...data, directories: nextDirectories });
+  };
+
+  const handleQuickAddCategory = (name: string): Category => {
+    const existingIds = new Set(data.categories.map((c) => c.id));
+    const base =
+      name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'category';
+    let slug = base;
+    let idx = 2;
+    while (existingIds.has(slug)) {
+      slug = `${base}-${idx}`;
+      idx += 1;
+    }
+    const created: Category = {
+      id: slug,
+      name: name.trim(),
+      slug,
+      icon: 'Folder',
+      color: '#3b82f6',
+      order: data.categories.length + 1,
+    };
+    updateData({ ...data, categories: [...data.categories, created] });
+    return created;
+  };
+
+  const handleRenameCategory = (category: Category, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    handleSaveCategory({ ...category, name: trimmed });
+  };
+
+  const handleQuickAddDirectory = (name: string, parentCategoryId: string): Directory => {
+    const existingIds = new Set(data.directories.map((d) => d.id));
+    const base =
+      name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'directory';
+    let slug = base;
+    let idx = 2;
+    while (existingIds.has(slug)) {
+      slug = `${base}-${idx}`;
+      idx += 1;
+    }
+    const created: Directory = {
+      id: slug,
+      name: name.trim(),
+      slug,
+      categoryId: parentCategoryId,
+      icon: 'Folder',
+      order: data.directories.filter((d) => d.categoryId === parentCategoryId).length + 1,
+    };
+    updateData({ ...data, directories: [...data.directories, created] });
+    return created;
+  };
+
+  const handleRenameDirectory = (directory: Directory, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    handleSaveDirectory({ ...directory, name: trimmed });
   };
 
   const handleSaveProject = (project: Project, linkedRepoIds: string[]) => {
@@ -710,13 +784,30 @@ export const App: React.FC = () => {
           setOnlyPinned={setOnlyPinned}
           isCmsMode={effectiveCmsMode}
           onAddCategory={() => {
+            setEditingCategory(null);
+            setEditingDirectory(null);
             setCategoryModalIsFolder(false);
             setCategoryModalTargetCat(undefined);
             setIsCategoryModalOpen(true);
           }}
           onAddDirectory={(catId) => {
+            setEditingCategory(null);
+            setEditingDirectory(null);
             setCategoryModalIsFolder(true);
             setCategoryModalTargetCat(catId);
+            setIsCategoryModalOpen(true);
+          }}
+          onEditCategory={(cat) => {
+            setEditingCategory(cat);
+            setEditingDirectory(null);
+            setCategoryModalIsFolder(false);
+            setIsCategoryModalOpen(true);
+          }}
+          onEditDirectory={(dir) => {
+            setEditingDirectory(dir);
+            setEditingCategory(null);
+            setCategoryModalIsFolder(true);
+            setCategoryModalTargetCat(dir.categoryId);
             setIsCategoryModalOpen(true);
           }}
           onDeleteCategory={handleDeleteCategory}
@@ -930,6 +1021,12 @@ export const App: React.FC = () => {
         defaultProjectId={selectedProject}
         onAddNewTag={handleAddNewTag}
         onQuickAddProject={handleQuickAddProject}
+        onQuickAddCategory={handleQuickAddCategory}
+        onRenameCategory={handleRenameCategory}
+        onDeleteCategory={handleDeleteCategory}
+        onQuickAddDirectory={handleQuickAddDirectory}
+        onRenameDirectory={handleRenameDirectory}
+        onDeleteDirectory={handleDeleteDirectory}
       />
 
       <StarImporterModal
@@ -997,11 +1094,17 @@ export const App: React.FC = () => {
 
       <CategoryModal
         isOpen={isCategoryModalOpen}
-        onClose={() => setIsCategoryModalOpen(false)}
+        onClose={() => {
+          setIsCategoryModalOpen(false);
+          setEditingCategory(null);
+          setEditingDirectory(null);
+        }}
         categories={data.categories}
         directories={data.directories}
         targetCategoryId={categoryModalTargetCat}
         isFolderMode={categoryModalIsFolder}
+        editingCategory={editingCategory}
+        editingDirectory={editingDirectory}
         onSaveCategory={handleSaveCategory}
         onSaveDirectory={handleSaveDirectory}
       />
@@ -1032,7 +1135,7 @@ export const App: React.FC = () => {
 
       {/* In-app Confirmation Modal */}
       {pendingConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-xl bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-750 shadow-2xl p-5 space-y-4 text-xs">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />

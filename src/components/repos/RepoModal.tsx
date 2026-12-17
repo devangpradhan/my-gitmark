@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Tag,
@@ -8,6 +8,8 @@ import {
   Loader2,
   Briefcase,
   Plus,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 import { RepoBookmark, Category, Directory, Project, Tag as TagType } from '../../types';
 import { parseGitHubRepo, fetchGitHubRepoDetails } from '../../services/githubApi';
@@ -26,6 +28,12 @@ interface RepoModalProps {
   defaultProjectId?: string | null;
   onAddNewTag: (tagName: string) => void;
   onQuickAddProject: (projectName: string) => Project;
+  onQuickAddCategory: (name: string) => Category;
+  onRenameCategory: (category: Category, newName: string) => void;
+  onDeleteCategory: (category: Category) => void;
+  onQuickAddDirectory: (name: string, categoryId: string) => Directory;
+  onRenameDirectory: (directory: Directory, newName: string) => void;
+  onDeleteDirectory: (directory: Directory) => void;
 }
 
 export const RepoModal: React.FC<RepoModalProps> = ({
@@ -40,6 +48,12 @@ export const RepoModal: React.FC<RepoModalProps> = ({
   defaultProjectId,
   onAddNewTag,
   onQuickAddProject,
+  onQuickAddCategory,
+  onRenameCategory,
+  onDeleteCategory,
+  onQuickAddDirectory,
+  onRenameDirectory,
+  onDeleteDirectory,
 }) => {
   const [repoInput, setRepoInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -64,8 +78,28 @@ export const RepoModal: React.FC<RepoModalProps> = ({
   const [status, setStatus] = useState<RepoBookmark['status']>('bookmarked');
   const [pinned, setPinned] = useState(false);
 
+  // Inline Category / Directory management
+  const [catAction, setCatAction] = useState<'add' | 'rename' | null>(null);
+  const [catInput, setCatInput] = useState('');
+  const [dirAction, setDirAction] = useState<'add' | 'rename' | null>(null);
+  const [dirInput, setDirInput] = useState('');
+
+  const wasOpenRef = useRef(false);
+  const prevEditingIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    const currentEditingId = editingRepo?.id ?? null;
+    const justOpened = isOpen && !wasOpenRef.current;
+    const editingChanged = isOpen && currentEditingId !== prevEditingIdRef.current;
+    wasOpenRef.current = isOpen;
+    prevEditingIdRef.current = currentEditingId;
+
+    if (!justOpened && !editingChanged) return;
+
+    setCatAction(null);
+    setCatInput('');
+    setDirAction(null);
+    setDirInput('');
 
     if (editingRepo) {
       setRepoInput(editingRepo.fullName);
@@ -110,7 +144,29 @@ export const RepoModal: React.FC<RepoModalProps> = ({
       setPinned(false);
       setError(null);
     }
-  }, [editingRepo, isOpen, categories, directories]);
+  }, [editingRepo, isOpen, categories, directories, defaultProjectId]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (categoryId && !categories.some((c) => c.id === categoryId)) {
+      const fallbackCat = categories[0]?.id || '';
+      setCategoryId(fallbackCat);
+      const relatedDirs = directories.filter((d) => d.categoryId === fallbackCat);
+      setDirectoryId(relatedDirs[0]?.id || '');
+      return;
+    }
+    if (!categoryId && categories.length > 0) {
+      const fallbackCat = categories[0].id;
+      setCategoryId(fallbackCat);
+      const relatedDirs = directories.filter((d) => d.categoryId === fallbackCat);
+      setDirectoryId(relatedDirs[0]?.id || '');
+      return;
+    }
+    const relatedDirs = directories.filter((d) => d.categoryId === categoryId);
+    if (directoryId && !relatedDirs.some((d) => d.id === directoryId)) {
+      setDirectoryId(relatedDirs[0]?.id || '');
+    }
+  }, [isOpen, categories, directories, categoryId, directoryId]);
 
   if (!isOpen) return null;
 
@@ -236,6 +292,35 @@ export const RepoModal: React.FC<RepoModalProps> = ({
   };
 
   const filteredDirectories = directories.filter((d) => d.categoryId === categoryId);
+  const selectedCategoryObj = categories.find((c) => c.id === categoryId) || null;
+  const selectedDirectoryObj = filteredDirectories.find((d) => d.id === directoryId) || null;
+
+  const handleConfirmCatAction = () => {
+    const trimmed = catInput.trim();
+    if (!trimmed) return;
+    if (catAction === 'add') {
+      const created = onQuickAddCategory(trimmed);
+      setCategoryId(created.id);
+      setDirectoryId('');
+    } else if (catAction === 'rename' && selectedCategoryObj) {
+      onRenameCategory(selectedCategoryObj, trimmed);
+    }
+    setCatAction(null);
+    setCatInput('');
+  };
+
+  const handleConfirmDirAction = () => {
+    const trimmed = dirInput.trim();
+    if (!trimmed) return;
+    if (dirAction === 'add' && categoryId) {
+      const created = onQuickAddDirectory(trimmed, categoryId);
+      setDirectoryId(created.id);
+    } else if (dirAction === 'rename' && selectedDirectoryObj) {
+      onRenameDirectory(selectedDirectoryObj, trimmed);
+    }
+    setDirAction(null);
+    setDirInput('');
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -335,12 +420,59 @@ export const RepoModal: React.FC<RepoModalProps> = ({
           </div>
 
           {/* Category & Directory */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-600 dark:text-dark-400 mb-1 flex items-center gap-1">
-                <Layers className="w-3 h-3" />
-                Category
-              </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="font-medium text-slate-600 dark:text-dark-400 flex items-center gap-1">
+                  <Layers className="w-3 h-3" />
+                  Category
+                </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatAction(catAction === 'add' ? null : 'add');
+                      setCatInput('');
+                    }}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
+                    title="New category"
+                  >
+                    <Plus className="w-2.5 h-2.5" />
+                    <span>New</span>
+                  </button>
+                  {selectedCategoryObj && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (catAction === 'rename') {
+                            setCatAction(null);
+                            setCatInput('');
+                          } else {
+                            setCatAction('rename');
+                            setCatInput(selectedCategoryObj.name);
+                          }
+                        }}
+                        className="p-0.5 rounded text-slate-400 hover:text-blue-500"
+                        title={`Rename ${selectedCategoryObj.name}`}
+                        aria-label={`Rename category ${selectedCategoryObj.name}`}
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCategory(selectedCategoryObj)}
+                        className="p-0.5 rounded text-slate-400 hover:text-rose-500"
+                        title={`Delete ${selectedCategoryObj.name}`}
+                        aria-label={`Delete category ${selectedCategoryObj.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
               <select
                 value={categoryId}
                 onChange={(e) => {
@@ -350,19 +482,108 @@ export const RepoModal: React.FC<RepoModalProps> = ({
                 }}
                 className="w-full px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-900 dark:text-white focus:outline-none"
               >
+                {categories.length === 0 && <option value="">No category</option>}
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
               </select>
+
+              {catAction && (
+                <div className="flex gap-1 pt-0.5">
+                  <input
+                    type="text"
+                    value={catInput}
+                    onChange={(e) => setCatInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleConfirmCatAction();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setCatAction(null);
+                      }
+                    }}
+                    placeholder={catAction === 'add' ? 'New category name...' : 'Rename category...'}
+                    autoFocus
+                    className="flex-1 min-w-0 px-2 py-1 rounded bg-white dark:bg-dark-950 border border-blue-500/40 text-slate-900 dark:text-white focus:outline-none text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleConfirmCatAction}
+                    disabled={!catInput.trim()}
+                    className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium text-[11px] disabled:opacity-40"
+                  >
+                    {catAction === 'add' ? 'Add' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatAction(null);
+                      setCatInput('');
+                    }}
+                    className="px-1.5 py-1 rounded text-slate-500 hover:bg-slate-200 dark:hover:bg-dark-800 text-[11px]"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block font-medium text-slate-600 dark:text-dark-400 mb-1 flex items-center gap-1">
-                <Folder className="w-3 h-3" />
-                Directory
-              </label>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="font-medium text-slate-600 dark:text-dark-400 flex items-center gap-1">
+                  <Folder className="w-3 h-3" />
+                  Directory
+                </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={!categoryId}
+                    onClick={() => {
+                      setDirAction(dirAction === 'add' ? null : 'add');
+                      setDirInput('');
+                    }}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 disabled:opacity-40"
+                    title="New directory"
+                  >
+                    <Plus className="w-2.5 h-2.5" />
+                    <span>New</span>
+                  </button>
+                  {selectedDirectoryObj && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (dirAction === 'rename') {
+                            setDirAction(null);
+                            setDirInput('');
+                          } else {
+                            setDirAction('rename');
+                            setDirInput(selectedDirectoryObj.name);
+                          }
+                        }}
+                        className="p-0.5 rounded text-slate-400 hover:text-blue-500"
+                        title={`Rename ${selectedDirectoryObj.name}`}
+                        aria-label={`Rename directory ${selectedDirectoryObj.name}`}
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteDirectory(selectedDirectoryObj)}
+                        className="p-0.5 rounded text-slate-400 hover:text-rose-500"
+                        title={`Delete ${selectedDirectoryObj.name}`}
+                        aria-label={`Delete directory ${selectedDirectoryObj.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
               <select
                 value={directoryId}
                 onChange={(e) => setDirectoryId(e.target.value)}
@@ -377,6 +598,46 @@ export const RepoModal: React.FC<RepoModalProps> = ({
                   </option>
                 ))}
               </select>
+
+              {dirAction && (
+                <div className="flex gap-1 pt-0.5">
+                  <input
+                    type="text"
+                    value={dirInput}
+                    onChange={(e) => setDirInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleConfirmDirAction();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setDirAction(null);
+                      }
+                    }}
+                    placeholder={dirAction === 'add' ? 'New directory name...' : 'Rename directory...'}
+                    autoFocus
+                    className="flex-1 min-w-0 px-2 py-1 rounded bg-white dark:bg-dark-950 border border-blue-500/40 text-slate-900 dark:text-white focus:outline-none text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleConfirmDirAction}
+                    disabled={!dirInput.trim()}
+                    className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium text-[11px] disabled:opacity-40"
+                  >
+                    {dirAction === 'add' ? 'Add' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDirAction(null);
+                      setDirInput('');
+                    }}
+                    className="px-1.5 py-1 rounded text-slate-500 hover:bg-slate-200 dark:hover:bg-dark-800 text-[11px]"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

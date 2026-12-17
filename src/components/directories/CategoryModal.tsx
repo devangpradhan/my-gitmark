@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   FolderPlus,
+  Edit2,
   Check,
   AlertCircle,
 } from 'lucide-react';
@@ -14,6 +15,8 @@ interface CategoryModalProps {
   directories: Directory[];
   targetCategoryId?: string;
   isFolderMode?: boolean;
+  editingCategory?: Category | null;
+  editingDirectory?: Directory | null;
   onSaveCategory: (category: Category) => void;
   onSaveDirectory: (directory: Directory) => void;
 }
@@ -42,6 +45,8 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   directories,
   targetCategoryId,
   isFolderMode = false,
+  editingCategory = null,
+  editingDirectory = null,
   onSaveCategory,
   onSaveDirectory,
 }) => {
@@ -51,17 +56,33 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   const [color, setColor] = useState('#3b82f6');
   const [error, setError] = useState<string | null>(null);
 
+  const effectiveFolderMode = Boolean(editingDirectory) || (isFolderMode && !editingCategory);
+
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+
+    if (editingCategory) {
+      setName(editingCategory.name);
+      setDescription(editingCategory.description || '');
+      setColor(editingCategory.color || '#3b82f6');
+      setError(null);
+    } else if (editingDirectory) {
+      setName(editingDirectory.name);
+      setDescription(editingDirectory.description || '');
+      setCategoryId(editingDirectory.categoryId);
+      setError(null);
+    } else {
       setName('');
       setDescription('');
       setCategoryId(targetCategoryId || categories[0]?.id || '');
       setColor('#3b82f6');
       setError(null);
     }
-  }, [isOpen, targetCategoryId, isFolderMode, categories]);
+  }, [isOpen, targetCategoryId, isFolderMode, editingCategory, editingDirectory, categories]);
 
   if (!isOpen) return null;
+
+  const isEditing = Boolean(editingCategory || editingDirectory);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,11 +93,23 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       return;
     }
 
-    if (isFolderMode) {
+    if (effectiveFolderMode) {
       if (!categoryId) {
         setError('Create a category first before adding a directory.');
         return;
       }
+
+      if (editingDirectory) {
+        onSaveDirectory({
+          ...editingDirectory,
+          name: name.trim(),
+          description: description.trim() || undefined,
+          categoryId,
+        });
+        onClose();
+        return;
+      }
+
       const existingIds = new Set(directories.map((d) => d.id));
       const slug = makeUniqueSlug(name, existingIds);
       if (!slug) {
@@ -95,6 +128,17 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       };
       onSaveDirectory(newDir);
     } else {
+      if (editingCategory) {
+        onSaveCategory({
+          ...editingCategory,
+          name: name.trim(),
+          description: description.trim() || undefined,
+          color,
+        });
+        onClose();
+        return;
+      }
+
       const existingIds = new Set(categories.map((c) => c.id));
       const slug = makeUniqueSlug(name, existingIds);
       if (!slug) {
@@ -124,9 +168,19 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-dark-750 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FolderPlus className="w-4 h-4 text-slate-500" />
+            {isEditing ? (
+              <Edit2 className="w-4 h-4 text-blue-500" />
+            ) : (
+              <FolderPlus className="w-4 h-4 text-slate-500" />
+            )}
             <h3 className="font-semibold text-sm text-slate-900 dark:text-white">
-              {isFolderMode ? 'New directory' : 'New category'}
+              {editingCategory
+                ? 'Edit category'
+                : editingDirectory
+                ? 'Edit directory'
+                : effectiveFolderMode
+                ? 'New directory'
+                : 'New category'}
             </h3>
           </div>
           <button
@@ -141,7 +195,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5 text-xs">
           
-          {isFolderMode && (
+          {effectiveFolderMode && (
             <div>
               <label className="block font-medium text-slate-600 dark:text-dark-400 mb-1">
                 Parent category
@@ -168,7 +222,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isFolderMode ? 'CLI tools' : 'Frontend'}
+              placeholder={effectiveFolderMode ? 'CLI tools' : 'Frontend'}
               required
               autoFocus
               className="w-full px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-dark-850 border border-slate-200 dark:border-dark-750 text-slate-900 dark:text-white focus:outline-none"
@@ -188,7 +242,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             />
           </div>
 
-          {!isFolderMode && (
+          {!effectiveFolderMode && (
             <div>
               <label className="block font-medium text-slate-600 dark:text-dark-400 mb-1">
                 Color
@@ -232,7 +286,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
               type="submit"
               className="px-4 py-1.5 rounded-md bg-slate-900 text-white dark:bg-dark-100 dark:text-dark-950 font-medium hover:bg-slate-800 dark:hover:bg-white transition-colors"
             >
-              Save
+              {isEditing ? 'Save changes' : 'Save'}
             </button>
           </div>
 
